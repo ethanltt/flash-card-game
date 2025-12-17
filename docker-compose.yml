@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: flash-card-db
+    environment:
+      POSTGRES_USER: ${DB_USER:-flash_card_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-flash_card_password}
+      POSTGRES_DB: ${DB_NAME:-flash_card_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    networks:
+      - flash-card-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-flash_card_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: flash-card-backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://flash_card_user:flash_card_password@db:5432/flash_card_db}
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
+      API_HOST: 0.0.0.0
+      API_PORT: 5000
+      GOOGLE_CREDENTIALS_FILE: ${GOOGLE_CREDENTIALS_FILE:-}
+    ports:
+      - "${API_PORT:-5000}:5000"
+    networks:
+      - flash-card-network
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend/app:/app/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 5000 --reload
+
+  # Frontend Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: flash-card-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5000}
+      NODE_ENV: ${NODE_ENV:-development}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    networks:
+      - flash-card-network
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+
+networks:
+  flash-card-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local

@@ -1,0 +1,18 @@
+{
+  "name": "flash-card-game",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A full-stack vocabulary learning game with flashcards",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace=frontend\" \"cd backend && uvicorn app.main:app --reload --port 5000\"",
+    "build": "npm run build --workspace=frontend",
+    "type-check": "npm run type-check --workspace=frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.0"
+  }
+}
