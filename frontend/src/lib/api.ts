@@ -9,6 +9,22 @@
  */
 
 import axios, { AxiosInstance } from 'axios'
+import type { 
+  Vocabulary, 
+  GameSession, 
+  GroupMastery, 
+  AnswerResponse, 
+  DashboardData, 
+  SessionReview,
+  ImportResponse,
+  Word,
+  WordProgress,
+  VocabularyOverview,
+  MasteryHistoryPoint,
+  HintResponse,
+  LastPlayedVocabulary,
+  SkipWordResponse
+} from '@/types'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
 
@@ -51,6 +67,153 @@ class APIClient {
   async delete<T = unknown>(url: string) {
     const response = await this.client.delete<T>(url)
     return response.data
+  }
+
+  // ============ Dashboard ============
+  async getDashboard(): Promise<DashboardData> {
+    return this.get<DashboardData>('/dashboard')
+  }
+
+  // ============ Vocabulary Methods ============
+  async getVocabularies(): Promise<Vocabulary[]> {
+    return this.get<Vocabulary[]>('/vocabularies')
+  }
+
+  async getVocabulary(id: string): Promise<Vocabulary> {
+    return this.get<Vocabulary>(`/vocabularies/${id}`)
+  }
+
+  async createVocabulary(data: { name: string; description?: string }): Promise<Vocabulary> {
+    return this.post<Vocabulary>('/vocabularies', data)
+  }
+
+  async updateVocabulary(id: string, data: { name?: string; description?: string; isArchived?: boolean }): Promise<Vocabulary> {
+    return this.put<Vocabulary>(`/vocabularies/${id}`, data)
+  }
+
+  async deleteVocabulary(id: string): Promise<void> {
+    return this.delete<void>(`/vocabularies/${id}`)
+  }
+
+  async importGoogleSheet(sheetUrl: string, vocabName: string): Promise<ImportResponse> {
+    return this.post<ImportResponse>('/vocabularies/import-google-sheet', {
+      sheet_url: sheetUrl,
+      name: vocabName,
+    })
+  }
+
+  async refreshVocabulary(id: string): Promise<Vocabulary> {
+    return this.put<Vocabulary>(`/vocabularies/${id}/refresh`)
+  }
+
+  async getMasteryByGroup(vocabularyId: string): Promise<GroupMastery[]> {
+    return this.get<GroupMastery[]>(`/vocabularies/${vocabularyId}/mastery-by-group`)
+  }
+
+  // ============ Word Methods ============
+  async updateWord(vocabularyId: string, wordId: string, data: Partial<Word>): Promise<Word> {
+    return this.put<Word>(`/vocabularies/${vocabularyId}/words/${wordId}`, data)
+  }
+
+  async deleteWord(vocabularyId: string, wordId: string): Promise<void> {
+    return this.delete<void>(`/vocabularies/${vocabularyId}/words/${wordId}`)
+  }
+
+  // ============ Game Session Methods ============
+  async createGameSession(data: {
+    vocabulary_id: string
+    game_mode: string
+    groups_selected?: string[]
+  }): Promise<GameSession> {
+    return this.post<GameSession>('/game-sessions', data)
+  }
+
+  async getGameSession(id: string): Promise<GameSession> {
+    return this.get<GameSession>(`/game-sessions/${id}`)
+  }
+
+  async getGameSessionWords(sessionId: string): Promise<Word[]> {
+    return this.get<Word[]>(`/game-sessions/${sessionId}/words`)
+  }
+
+  async submitAnswer(sessionId: string, data: {
+    word_id: string
+    user_answer: string
+  }): Promise<AnswerResponse> {
+    return this.post<AnswerResponse>(`/game-sessions/${sessionId}/submit-answer`, data)
+  }
+
+  async pauseSession(sessionId: string): Promise<GameSession> {
+    return this.put<GameSession>(`/game-sessions/${sessionId}/pause`)
+  }
+
+  async resumeSession(sessionId: string): Promise<GameSession> {
+    return this.put<GameSession>(`/game-sessions/${sessionId}/resume`)
+  }
+
+  async endSession(sessionId: string): Promise<GameSession> {
+    return this.put<GameSession>(`/game-sessions/${sessionId}/end`)
+  }
+
+  async abandonSession(sessionId: string): Promise<GameSession> {
+    return this.put<GameSession>(`/game-sessions/${sessionId}/abandon`)
+  }
+
+  async getSessionReview(sessionId: string): Promise<SessionReview> {
+    return this.get<SessionReview>(`/game-sessions/${sessionId}/review`)
+  }
+
+  async getPausedSessions(): Promise<GameSession[]> {
+    return this.get<GameSession[]>('/game-sessions?status=paused')
+  }
+
+  // ============ Progress & Stats Methods ============
+  async getWordProgress(wordId: string): Promise<WordProgress> {
+    return this.get<WordProgress>(`/words/${wordId}/progress`)
+  }
+
+  async getVocabularyOverview(vocabId: string): Promise<VocabularyOverview> {
+    return this.get<VocabularyOverview>(`/vocabularies/${vocabId}/overview`)
+  }
+
+  async getMasteryHistory(vocabId: string): Promise<MasteryHistoryPoint[]> {
+    return this.get<MasteryHistoryPoint[]>(`/vocabularies/${vocabId}/mastery-history`)
+  }
+
+  async getLastPlayedVocabulary(): Promise<LastPlayedVocabulary | null> {
+    try {
+      return this.get<LastPlayedVocabulary>('/vocabularies/last-played')
+    } catch {
+      return null
+    }
+  }
+
+  // ============ Hint System ============
+  async getHint(sessionId: string, wordId: string): Promise<HintResponse> {
+    return this.get<HintResponse>(`/game-sessions/${sessionId}/hint/${wordId}`)
+  }
+
+  // ============ Vocabulary Management ============
+  async archiveVocabulary(vocabId: string): Promise<Vocabulary> {
+    return this.put<Vocabulary>(`/vocabularies/${vocabId}/archive`)
+  }
+
+  async unarchiveVocabulary(vocabId: string): Promise<Vocabulary> {
+    return this.put<Vocabulary>(`/vocabularies/${vocabId}/unarchive`)
+  }
+
+  // ============ Session Management ============
+  async listGameSessions(status?: string): Promise<GameSession[]> {
+    const url = status ? `/game-sessions?status=${status}` : '/game-sessions'
+    return this.get<GameSession[]>(url)
+  }
+
+  async abandonStaleSessions(): Promise<{ abandonedCount: number }> {
+    return this.post<{ abandonedCount: number }>('/game-sessions/abandon-stale')
+  }
+
+  async skipWord(sessionId: string, wordId: string): Promise<SkipWordResponse> {
+    return this.post<SkipWordResponse>(`/game-sessions/${sessionId}/skip-word`, { word_id: wordId })
   }
 }
 

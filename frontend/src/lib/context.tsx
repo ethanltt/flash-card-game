@@ -33,9 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(savedToken)
       // Verify token is still valid by fetching user
       api
-        .get('/users/me', {
-          headers: { Authorization: `Bearer ${savedToken}` },
-        })
+        .get('/users/me')
         .then((response: any) => {
           setUser(response)
         })

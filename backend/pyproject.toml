@@ -4,18 +4,18 @@ version = "0.1.0"
 description = "Flash Card Game API Backend"
 requires-python = ">=3.9"
 dependencies = [
-    "fastapi>=0.104.1",
-    "uvicorn[standard]>=0.24.0",
-    "pydantic>=2.9.0",
-    "sqlalchemy>=2.0.23",
-    "python-dotenv>=1.0.0",
-    "google-auth-oauthlib>=1.1.0",
-    "google-auth-httplib2>=0.2.0",
-    "google-api-python-client>=2.107.0",
-    "PyJWT>=2.9.0",
-    "passlib[bcrypt]>=1.7.4",
-    "python-multipart>=0.0.6",
-    "psycopg2-binary>=2.9.10",
+    "fastapi==0.104.1",
+    "uvicorn[standard]==0.24.0",
+    "pydantic==2.4.2",
+    "sqlalchemy==2.0.23",
+    "python-dotenv==1.0.0",
+    "google-auth-oauthlib==1.1.0",
+    "google-auth-httplib2==0.2.0",
+    "google-api-python-client==2.107.0",
+    "PyJWT==2.10.1",
+    "passlib[bcrypt]==1.7.4",
+    "python-multipart==0.0.6",
+    "psycopg2-binary==2.9.9",
 ]
 
 [project.optional-dependencies]

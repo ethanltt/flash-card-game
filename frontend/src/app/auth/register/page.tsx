@@ -111,20 +111,3 @@ export default function RegisterPage() {
     </div>
   )
 }
-
-            className="w-full bg-secondary text-white py-2 rounded-lg hover:bg-green-600 transition font-medium"
-          >
-            Register
-          </button>
-        </form>
-
-        <p className="mt-4 text-center text-gray-600">
-          Already have an account?{' '}
-          <Link href="/auth/login" className="text-secondary hover:underline">
-            Login
-          </Link>
-        </p>
-      </div>
-    </div>
-  )
-}

@@ -8,12 +8,103 @@ This is a monorepo containing a full-stack vocabulary learning application:
 
 ## Prerequisites
 
+### For Docker Setup (Recommended)
+- **Docker** 20.10+ 
+- **Docker Compose** v2.0+
+
+### For Local Development
 - **Node.js** 18+ (for frontend)
 - **npm** or **yarn** (for frontend)
 - **Python** 3.9+ (for backend)
 - **pip** or **poetry** (for backend dependencies)
 
-## Quick Start
+---
+
+## Quick Start with Docker Compose (Recommended)
+
+The easiest way to run the entire application is using Docker Compose, which will start the database, backend, and frontend with a single command.
+
+### 1. Start All Services
+
+```bash
+cd flash-card-game
+
+# Start all services (database, backend, frontend)
+docker-compose up -d
+```
+
+This will start:
+- **PostgreSQL Database** on port 5432
+- **Backend API** on http://localhost:5000
+- **Frontend** on http://localhost:3000
+
+### 2. View Logs
+
+```bash
+# View all logs
+docker-compose logs -f
+
+# View specific service logs
+docker-compose logs -f backend
+docker-compose logs -f frontend
+```
+
+### 3. Stop All Services
+
+```bash
+docker-compose down
+```
+
+### 4. Stop and Remove Data
+
+```bash
+# Stop and remove all data (including database)
+docker-compose down -v
+```
+
+### Docker Environment Variables
+
+Create a `.env` file in the project root to customize settings:
+
+```env
+# Database
+DB_USER=flash_card_user
+DB_PASSWORD=flash_card_password
+DB_NAME=flash_card_db
+DB_PORT=5432
+
+# Backend
+SECRET_KEY=your-secret-key-change-in-production
+API_PORT=5000
+
+# Frontend
+NEXT_PUBLIC_API_URL=http://localhost:5000
+FRONTEND_PORT=3000
+NODE_ENV=development
+```
+
+### Docker Useful Commands
+
+```bash
+# Rebuild containers after code changes
+docker-compose up -d --build
+
+# Restart a specific service
+docker-compose restart backend
+
+# Access backend container shell
+docker exec -it flash-card-backend bash
+
+# Access database
+docker exec -it flash-card-db psql -U flash_card_user -d flash_card_db
+
+# Check container status
+docker-compose ps
+```
+
+---
+
+## Quick Start (Local Development)
 
 ### 1. Clone and Navigate
 

@@ -63,6 +63,116 @@ def calculate_mastery_level(correct_count: int, incorrect_count: int) -> float:
     return round(min(mastery, 100.0), 2)
 
 
+def calculate_mastery_score(
+    fully_correct: int,
+    partially_correct: int,
+    incorrect: int,
+    last_practiced: Optional[datetime]
+) -> float:
+    """
+    Calculate mastery score combining accuracy and recency.
+    
+    Args:
+        fully_correct: Number of fully correct answers
+        partially_correct: Number of partially correct answers
+        incorrect: Number of incorrect answers
+        last_practiced: Datetime when word was last practiced
+        
+    Returns:
+        Mastery score between 0.0 and 1.0
+    """
+    total = fully_correct + partially_correct + incorrect
+    if total == 0:
+        return 0.0
+    
+    # Calculate accuracy component (partial correct counts as 0.5)
+    accuracy = (fully_correct + (partially_correct * 0.5)) / total
+    
+    # Calculate recency factor
+    if last_practiced is None:
+        recency_factor = 0.0
+    else:
+        days_since = (datetime.utcnow() - last_practiced).days
+        if days_since <= 3:
+            recency_factor = 1.0
+        elif days_since <= 7:
+            recency_factor = 0.5
+        else:
+            recency_factor = 0.0
+    
+    return round((accuracy * 0.7) + (recency_factor * 0.3), 4)
+
+
+def levenshtein_distance(s1: str, s2: str) -> int:
+    """
+    Calculate the Levenshtein distance between two strings.
+    
+    The Levenshtein distance is the minimum number of single-character edits
+    (insertions, deletions, or substitutions) required to change one string into another.
+    
+    Args:
+        s1: First string
+        s2: Second string
+        
+    Returns:
+        The Levenshtein distance as an integer
+    """
+    if len(s1) < len(s2):
+        return levenshtein_distance(s2, s1)
+    
+    if len(s2) == 0:
+        return len(s1)
+    
+    previous_row = range(len(s2) + 1)
+    
+    for i, c1 in enumerate(s1):
+        current_row = [i + 1]
+        for j, c2 in enumerate(s2):
+            # Cost is 0 if characters match, 1 otherwise
+            insertions = previous_row[j + 1] + 1
+            deletions = current_row[j] + 1
+            substitutions = previous_row[j] + (c1 != c2)
+            current_row.append(min(insertions, deletions, substitutions))
+        previous_row = current_row
+    
+    return previous_row[-1]
+
+
+def is_almost_correct(user_answer: str, correct_answer: str) -> bool:
+    """
+    Check if user's answer is "almost correct" (Levenshtein distance of exactly 1).
+    
+    Args:
+        user_answer: The answer provided by the user
+        correct_answer: The correct answer
+        
+    Returns:
+        True if Levenshtein distance is exactly 1, False otherwise
+    """
+    # Case-insensitive comparison
+    user_lower = user_answer.strip().lower()
+    correct_lower = correct_answer.strip().lower()
+    
+    # Calculate Levenshtein distance
+    distance = levenshtein_distance(user_lower, correct_lower)
+    
+    return distance == 1
+
+
+def is_exact_match(user_answer: str, correct_answer: str) -> bool:
+    """
+    Check if user's answer matches exactly (case-insensitive, trimmed).
+    
+    Args:
+        user_answer: The answer provided by the user
+        correct_answer: The correct answer
+        
+    Returns:
+        True if answers match exactly, False otherwise
+    """
+    return user_answer.strip().lower() == correct_answer.strip().lower()
+
+
 def extract_sheet_id(url: str) -> Optional[str]:
     """Extract Google Sheet ID from URL or return the full URL if it's already a CSV export URL."""
     # If it's already a full CSV URL, return it as-is
@@ -115,10 +225,11 @@ def fetch_google_sheet_data(sheet_id: str, sheet_name: str = "Sheet1") -> Option
                 if not rows or len(rows) == 0:
                     continue
                 
-                # Find columns with word/definition data
+                # Find columns with word/definition/group data
                 headers = list(rows[0].keys())
                 word_col = None
                 def_col = None
+                group_col = None
                 
                 for header in headers:
                     header_lower = header.lower().strip()
@@ -126,6 +237,8 @@ def fetch_google_sheet_data(sheet_id: str, sheet_name: str = "Sheet1") -> Option
                         word_col = header
                     elif 'definition' in header_lower or 'meaning' in header_lower or 'translation' in header_lower or 'spanish' in header_lower:
                         def_col = header
+                    elif 'group' in header_lower or 'category' in header_lower or 'chapter' in header_lower:
+                        group_col = header
                 
                 if not word_col or not def_col:
                     continue
@@ -135,10 +248,17 @@ def fetch_google_sheet_data(sheet_id: str, sheet_name: str = "Sheet1") -> Option
                 for row in rows:
                     word = row.get(word_col, '').strip()
                     definition = row.get(def_col, '').strip()
+                    group = row.get(group_col, 'default').strip() if group_col else 'default'
+                    
+                    # Use default group if group is empty
+                    if not group:
+                        group = 'default'
+                    
                     if word and definition:
                         data.append({
                             'word': word,
-                            'definition': definition
+                            'definition': definition,
+                            'group': group
                         })
                 
                 if data:

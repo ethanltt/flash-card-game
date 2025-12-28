@@ -4,13 +4,16 @@ FROM node:18-alpine AS builder
 WORKDIR /app
 
 # Copy package files
-COPY package.json package-lock.json ./
+COPY package.json ./
 
 # Install dependencies
-RUN npm ci
+RUN npm install
 
 # Copy application code
 COPY . .
+
+# Ensure public directory exists
+RUN mkdir -p public
 
 # Build the Next.js app
 RUN npm run build
@@ -24,10 +27,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 # Copy package files
-COPY package.json package-lock.json ./
+COPY package.json ./
 
 # Install only production dependencies
-RUN npm ci --omit=dev
+RUN npm install --omit=dev
 
 # Copy built application from builder stage
 COPY --from=builder /app/.next ./.next

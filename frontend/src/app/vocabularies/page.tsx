@@ -33,7 +33,7 @@ export default function VocabulariesPage() {
 
   const fetchVocabularies = async () => {
     try {
-      const data = await api.get('/vocabularies')
+      const data = await api.get<Vocabulary[]>('/vocabularies')
       setVocabularies(data)
     } catch (error) {
       console.error('Failed to fetch vocabularies:', error)

@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuth } from '@/lib/context'
 import { api } from '@/lib/api'
+import { QuickStartCard, MasteryBar } from '@/components'
+import type { LastPlayedVocabulary, GroupMastery } from '@/types'
 
 interface Vocabulary {
   id: number
@@ -25,8 +27,10 @@ export default function DashboardPage() {
   const router = useRouter()
   const [vocabularies, setVocabularies] = useState<Vocabulary[]>([])
   const [recommendations, setRecommendations] = useState<Recommendation[]>([])
+  const [lastPlayed, setLastPlayed] = useState<LastPlayedVocabulary | null>(null)
   const [loadingVocab, setLoadingVocab] = useState(true)
   const [loadingRec, setLoadingRec] = useState(true)
+  const [loadingLastPlayed, setLoadingLastPlayed] = useState(true)
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -38,12 +42,13 @@ export default function DashboardPage() {
     if (user) {
       fetchVocabularies()
       fetchRecommendations()
+      fetchLastPlayed()
     }
   }, [user])
 
   const fetchVocabularies = async () => {
     try {
-      const data = await api.get('/vocabularies')
+      const data = await api.get<Vocabulary[]>('/vocabularies')
       setVocabularies(data)
     } catch (error) {
       console.error('Failed to fetch vocabularies:', error)
@@ -54,12 +59,43 @@ export default function DashboardPage() {
 
   const fetchRecommendations = async () => {
     try {
-      const data = await api.get('/recommendations')
+      const data = await api.get<Recommendation[]>('/recommendations')
       setRecommendations(data)
     } catch (error) {
       console.error('Failed to fetch recommendations:', error)
     } finally {
       setLoadingRec(false)
+    }
+  }
+
+  const fetchLastPlayed = async () => {
+    try {
+      // Try to get last played vocabulary with mastery data
+      const data = await api.getLastPlayedVocabulary()
+      if (data) {
+        setLastPlayed(data)
+      }
+    } catch (error) {
+      console.error('Failed to fetch last played:', error)
+      // Fallback: try to construct from vocabularies and mastery
+      try {
+        const vocabs = await api.get<any[]>('/vocabularies')
+        if (vocabs.length > 0) {
+          // Get the first vocab's mastery as fallback
+          const masteryData = await api.getMasteryByGroup(String(vocabs[0].id))
+          setLastPlayed({
+            id: String(vocabs[0].id),
+            name: vocabs[0].name,
+            description: vocabs[0].description,
+            lastPlayedAt: new Date(),
+            groupMastery: masteryData,
+          })
+        }
+      } catch {
+        // Ignore fallback errors
+      }
+    } finally {
+      setLoadingLastPlayed(false)
     }
   }
 
@@ -108,6 +144,11 @@ export default function DashboardPage() {
             🎮 Play Game
           </Link>
         </div>
+
+        {/* Quick Start Section - Last Played Vocabulary */}
+        {!loadingLastPlayed && lastPlayed && lastPlayed.groupMastery.length > 0 && (
+          <QuickStartCard lastPlayed={lastPlayed} />
+        )}
 
         {/* Recommendations Section */}
         {recommendations.length > 0 && (
