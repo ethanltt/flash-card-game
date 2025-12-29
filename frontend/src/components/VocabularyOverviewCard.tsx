@@ -38,9 +38,9 @@ export function VocabularyOverviewCard({ overview }: VocabularyOverviewCardProps
       <div className="mb-2">
         <div className="flex justify-between mb-1">
           <span className="font-medium">Overall Mastery</span>
-          <span className="font-semibold">{Math.round(overview.overallMastery * 100)}%</span>
+          <span className="font-semibold">{Math.round((overview.overallMastery || 0) * 100)}%</span>
         </div>
-        <MasteryBar mastery={overview.overallMastery} showLabel={false} size="lg" />
+        <MasteryBar mastery={overview.overallMastery || 0} showLabel={false} size="lg" />
       </div>
     </div>
   )

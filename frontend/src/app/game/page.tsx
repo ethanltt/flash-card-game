@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useAuth } from '@/lib/context'
 import { api } from '@/lib/api'
 import { SessionSizeSelector } from '@/components'
-import type { Word, AnswerResponse, SessionReview, GameSession, HintResponse } from '@/types'
+import type { Word, AnswerResponse, SessionReview, GameSession } from '@/types'
 
 interface VocabularyData {
   id: number
@@ -58,10 +58,6 @@ function GameContent() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const feedbackTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-
-  // Hint state (FR-008-03)
-  const [currentHint, setCurrentHint] = useState<HintResponse | null>(null)
-  const [loadingHint, setLoadingHint] = useState(false)
 
   // Session stats
   const [correctCount, setCorrectCount] = useState(0)
@@ -191,8 +187,7 @@ function GameContent() {
       setUserInput('')
       setFeedback(null)
       setAttemptNumber(1)
-      setCurrentHint(null)
-      
+
       // Focus input after state updates (FR-002-03)
       setTimeout(() => inputRef.current?.focus(), 100)
     } catch (error) {
@@ -307,18 +302,6 @@ function GameContent() {
     autoAdvance()
   }
 
-  const autoAdvance = useCallback(() => {
-    // Clear any existing timeout
-    if (feedbackTimeoutRef.current) {
-      clearTimeout(feedbackTimeoutRef.current)
-    }
-
-    // Auto-advance after 3 seconds (FR-002-02)
-    feedbackTimeoutRef.current = setTimeout(() => {
-      nextQuestion()
-    }, 3000)
-  }, [])
-
   const nextQuestion = useCallback(() => {
     if (feedbackTimeoutRef.current) {
       clearTimeout(feedbackTimeoutRef.current)
@@ -330,49 +313,23 @@ function GameContent() {
       setFeedback(null)
       setUserInput('')
       setAttemptNumber(1)
-      setCurrentHint(null) // Reset hint for new question (FR-008-03)
       setTimeout(() => inputRef.current?.focus(), 100)
     } else {
       endGame()
     }
   }, [currentIndex, gameWords.length])
 
-  // Request hint function (FR-008-03)
-  const requestHint = async () => {
-    if (!gameSessionId || loadingHint || feedback) return
-    
-    const currentWord = gameWords[currentIndex]
-    setLoadingHint(true)
-    
-    try {
-      const hint = await api.getHint(gameSessionId, currentWord.id)
-      setCurrentHint(hint)
-    } catch (error) {
-      // Fallback: generate local hint with word length and revealed letters
-      const wordLength = currentWord.word.length
-      const hintsUsed = (currentHint?.hintsUsed || 0) + 1
-      const maxHints = Math.floor(wordLength / 2)
-      
-      // Reveal more letters
-      let revealed = currentWord.word[0].toUpperCase()
-      for (let i = 1; i < wordLength; i++) {
-        if (i < hintsUsed && i < maxHints) {
-          revealed += currentWord.word[i].toLowerCase()
-        } else {
-          revealed += '_'
-        }
-      }
-      
-      setCurrentHint({
-        wordLength,
-        revealedLetters: revealed,
-        hintsUsed,
-        maxHints,
-      })
-    } finally {
-      setLoadingHint(false)
+  const autoAdvance = useCallback(() => {
+    // Clear any existing timeout
+    if (feedbackTimeoutRef.current) {
+      clearTimeout(feedbackTimeoutRef.current)
     }
-  }
+
+    // Auto-advance after 3 seconds (FR-002-02)
+    feedbackTimeoutRef.current = setTimeout(() => {
+      nextQuestion()
+    }, 3000)
+  }, [nextQuestion])
 
   const endGame = async () => {
     if (gameSessionId) {
@@ -820,11 +777,10 @@ function GameContent() {
     const currentWord = gameWords[currentIndex]
     const progress = ((currentIndex + 1) / gameWords.length) * 100
     
-    // Generate default hint: first letter and underscores (FR-008-03)
+    // Generate hint: first letter and underscores
     const firstLetter = currentWord.word.charAt(0).toUpperCase()
     const underscores = '_'.repeat(currentWord.word.length - 1)
-    const defaultHint = `${firstLetter}${underscores}`
-    const displayHint = currentHint?.revealedLetters || defaultHint
+    const displayHint = `${firstLetter}${underscores}`
 
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center p-4">
@@ -871,36 +827,10 @@ function GameContent() {
             <p className="text-gray-500 text-sm mb-2">Definition:</p>
             <h2 className="text-2xl font-bold mb-4">{currentWord.definition}</h2>
             
-            {/* Hint display with hint button (FR-008-03) */}
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-4 text-sm text-gray-600">
-                <span>Hint: <strong className="font-mono tracking-wider text-lg">{displayHint}</strong></span>
-                <span className="text-gray-400">({currentWord.word.length} letters)</span>
-              </div>
-              
-              {/* Hint button - only show if not at max hints and no feedback yet */}
-              {!feedback && (!currentHint || currentHint.hintsUsed < currentHint.maxHints) && (
-                <button
-                  onClick={requestHint}
-                  disabled={loadingHint}
-                  className="text-sm bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-4 py-1.5 rounded-full transition disabled:opacity-50 flex items-center gap-1"
-                >
-                  {loadingHint ? (
-                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                  ) : (
-                    <>💡 Reveal more letters</>
-                  )}
-                </button>
-              )}
-              
-              {currentHint && (
-                <span className="text-xs text-gray-400">
-                  Hints used: {currentHint.hintsUsed}/{currentHint.maxHints}
-                </span>
-              )}
+            {/* Hint display */}
+            <div className="flex items-center justify-center gap-4 text-sm text-gray-600">
+              <span>Hint: <strong className="font-mono tracking-wider text-lg">{displayHint}</strong></span>
+              <span className="text-gray-400">({currentWord.word.length} letters)</span>
             </div>
             
             {attemptNumber > 1 && (

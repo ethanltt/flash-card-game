@@ -78,3 +78,96 @@ The API client automatically:
 
 ### Database
 Uses SQLite locally (or PostgreSQL in production). Tables auto-created on backend startup. Initial user "ethan" with password "12345" is created on first run.
+
+## Frontend Debugging with Playwright
+
+Use the Playwright Docker container to debug frontend issues with a headless browser. This captures console errors, page content, and can simulate user interactions.
+
+### Basic Usage
+```bash
+docker run --rm --network host -w /work mcr.microsoft.com/playwright:v1.57.0-jammy sh -c '
+npm init -y >/dev/null 2>&1
+npm install playwright >/dev/null 2>&1
+
+cat > test.js << "SCRIPT"
+const { chromium } = require("playwright");
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+
+  // Capture console messages and errors
+  page.on("console", msg => console.log("CONSOLE [" + msg.type() + "]:", msg.text()));
+  page.on("pageerror", err => console.log("PAGE ERROR:", err.message));
+
+  try {
+    // Navigate to a page
+    await page.goto("http://localhost:3000/your-page", { timeout: 30000 });
+    await page.waitForTimeout(3000);
+
+    // Get page content
+    const bodyText = await page.locator("body").innerText();
+    console.log("Content:", bodyText.substring(0, 2000));
+
+  } catch (err) {
+    console.log("ERROR:", err.message);
+  }
+
+  await browser.close();
+})();
+SCRIPT
+
+node test.js
+'
+```
+
+### With Authentication
+```bash
+docker run --rm --network host -w /work mcr.microsoft.com/playwright:v1.57.0-jammy sh -c '
+npm init -y >/dev/null 2>&1
+npm install playwright >/dev/null 2>&1
+
+cat > test.js << "SCRIPT"
+const { chromium } = require("playwright");
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+
+  page.on("console", msg => console.log("CONSOLE [" + msg.type() + "]:", msg.text()));
+  page.on("pageerror", err => console.log("PAGE ERROR:", err.message));
+
+  try {
+    // Login first
+    await page.goto("http://localhost:3000/auth/login", { timeout: 30000 });
+    await page.waitForTimeout(2000);
+    await page.fill("input[type=\"text\"]", "ethan");
+    await page.fill("input[type=\"password\"]", "12345");
+    await page.click("button[type=\"submit\"]");
+    await page.waitForTimeout(3000);
+
+    // Now navigate to authenticated page
+    await page.goto("http://localhost:3000/vocabularies/1", { timeout: 30000 });
+    await page.waitForTimeout(3000);
+
+    const bodyText = await page.locator("body").innerText();
+    console.log("Content:", bodyText.substring(0, 2000));
+
+  } catch (err) {
+    console.log("ERROR:", err.message);
+  }
+
+  await browser.close();
+})();
+SCRIPT
+
+node test.js
+'
+```
+
+### What This Helps Debug
+- Console errors and warnings
+- JavaScript runtime errors
+- Page content rendering issues
+- Authentication flow problems
+- API call failures (visible in console)

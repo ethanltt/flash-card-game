@@ -119,9 +119,12 @@ export interface SessionReview {
 }
 
 export interface ImportResponse {
-  vocabulary: Vocabulary
-  wordsImported: number
   message: string
+  vocabulary_id: number
+  vocabulary_name: string
+  words_count: number
+  groups_found: string[]
+  google_sheet_url: string
 }
 
 export interface WordProgress {

@@ -209,6 +209,67 @@ def list_vocabularies(
     return result
 
 
+@router.get("/vocabularies/last-played")
+def get_last_played_vocabulary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Get the last played vocabulary with group mastery data."""
+    # Find the most recent game session
+    last_session = db.query(GameSession).filter(
+        GameSession.user_id == current_user.id
+    ).order_by(GameSession.started_at.desc()).first()
+
+    if not last_session:
+        return None
+
+    vocabulary = db.query(Vocabulary).filter(
+        Vocabulary.id == last_session.vocabulary_id
+    ).first()
+
+    if not vocabulary:
+        return None
+
+    # Get group mastery for this vocabulary
+    words = db.query(Word).filter(Word.vocabulary_id == vocabulary.id, Word.is_active == True).all()
+    groups = {}
+
+    for word in words:
+        group = word.group or 'default'
+        if group not in groups:
+            groups[group] = {'total_mastery': 0.0, 'count': 0, 'last_practiced': None}
+
+        progress = db.query(Progress).filter(
+            Progress.word_id == word.id,
+            Progress.user_id == current_user.id
+        ).first()
+
+        if progress:
+            groups[group]['total_mastery'] += progress.mastery_level
+            if progress.last_practiced:
+                if groups[group]['last_practiced'] is None or progress.last_practiced > groups[group]['last_practiced']:
+                    groups[group]['last_practiced'] = progress.last_practiced
+        groups[group]['count'] += 1
+
+    group_mastery = []
+    for group_name, data in groups.items():
+        avg_mastery = data['total_mastery'] / data['count'] if data['count'] > 0 else 0.0
+        group_mastery.append({
+            'group': group_name,
+            'averageMastery': avg_mastery,
+            'wordCount': data['count'],
+            'lastPracticed': data['last_practiced']
+        })
+
+    return {
+        'id': str(vocabulary.id),
+        'name': vocabulary.name,
+        'description': vocabulary.description,
+        'lastPlayedAt': last_session.started_at,
+        'groupMastery': group_mastery
+    }
+
+
 @router.get("/vocabularies/{vocab_id}", response_model=VocabularyWithWords)
 def get_vocabulary(
     vocab_id: int,
@@ -989,9 +1050,23 @@ def submit_answer_with_check(
         ).first()
         
         if not progress:
-            progress = Progress(user_id=current_user.id, word_id=answer.word_id)
+            progress = Progress(
+                user_id=current_user.id,
+                word_id=answer.word_id,
+                correct_count=0,
+                partially_correct_count=0,
+                incorrect_count=0
+            )
             db.add(progress)
-        
+
+        # Ensure counts are not None before incrementing
+        if progress.correct_count is None:
+            progress.correct_count = 0
+        if progress.partially_correct_count is None:
+            progress.partially_correct_count = 0
+        if progress.incorrect_count is None:
+            progress.incorrect_count = 0
+
         if is_correct:
             progress.correct_count += 1
         elif is_almost:

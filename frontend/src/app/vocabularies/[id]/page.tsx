@@ -85,27 +85,9 @@ export default function VocabularyDetailPage() {
       setVocabularyOverview(data)
     } catch (err) {
       console.error('Failed to fetch overview:', err)
-      // Generate overview from local data as fallback
-      if (vocabulary) {
-        const words = vocabulary.words
-        const totalWords = words.length
-        const totalMastery = words.reduce((sum, w) => sum + (w.masteryScore || 0), 0)
-        const overallMastery = totalWords > 0 ? totalMastery / totalWords : 0
-        const masteredCount = words.filter(w => (w.masteryScore || 0) >= 0.8).length
-        const needsPracticeCount = words.filter(w => (w.masteryScore || 0) < 0.5).length
-        
-        setVocabularyOverview({
-          vocabularyId: String(vocabulary.id),
-          vocabularyName: vocabulary.name,
-          totalWords,
-          overallMastery,
-          masteredCount,
-          needsPracticeCount,
-          groupMastery: groupMastery,
-        })
-      }
+      // Fallback handled separately after vocabulary loads
     }
-  }, [vocabularyId, vocabulary, groupMastery])
+  }, [vocabularyId])
 
   // Fetch mastery history for trend chart (FR-009-03)
   const fetchMasteryHistory = useCallback(async () => {
@@ -381,7 +363,9 @@ export default function VocabularyDetailPage() {
 
         {/* Vocabulary Overview Stats */}
         {vocabularyOverview && (
-          <VocabularyOverviewCard overview={vocabularyOverview} />
+          <div className="mb-6">
+            <VocabularyOverviewCard overview={vocabularyOverview} />
+          </div>
         )}
 
         {/* Delete Confirmation Modal */}

@@ -98,7 +98,7 @@ class APIClient {
   async importGoogleSheet(sheetUrl: string, vocabName: string): Promise<ImportResponse> {
     return this.post<ImportResponse>('/vocabularies/import-google-sheet', {
       sheet_url: sheetUrl,
-      name: vocabName,
+      vocab_name: vocabName,
     })
   }
 
@@ -133,14 +133,30 @@ class APIClient {
   }
 
   async getGameSessionWords(sessionId: string): Promise<Word[]> {
-    return this.get<Word[]>(`/game-sessions/${sessionId}/words`)
+    const response = await this.get<{ session_id: number; words: Word[]; total_available: number }>(`/game-sessions/${sessionId}/words`)
+    return response.words
   }
 
   async submitAnswer(sessionId: string, data: {
     word_id: string
     user_answer: string
   }): Promise<AnswerResponse> {
-    return this.post<AnswerResponse>(`/game-sessions/${sessionId}/submit-answer`, data)
+    const response = await this.post<{
+      is_correct: boolean
+      is_almost_correct: boolean
+      correct_answer: string
+      attempt_number: number
+      allow_retry: boolean
+    }>(`/game-sessions/${sessionId}/submit-answer`, data)
+
+    // Transform snake_case to camelCase
+    return {
+      isCorrect: response.is_correct,
+      isAlmostCorrect: response.is_almost_correct,
+      correctAnswer: response.correct_answer,
+      attemptNumber: response.attempt_number,
+      canRetry: response.allow_retry,
+    }
   }
 
   async pauseSession(sessionId: string): Promise<GameSession> {

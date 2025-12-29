@@ -107,17 +107,17 @@ export default function ImportPage() {
             <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
               <p className="text-green-700 font-medium">✓ Successfully imported vocabulary!</p>
               <p className="text-green-600 text-sm mt-1">
-                Imported {successData.wordsImported} words into &quot;{successData.vocabulary.name}&quot;
+                Imported {successData.words_count} words into &quot;{successData.vocabulary_name}&quot;
               </p>
               <div className="mt-3 flex gap-2">
                 <Link
-                  href={`/vocabularies/${successData.vocabulary.id}`}
+                  href={`/vocabularies/${successData.vocabulary_id}`}
                   className="inline-block bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded text-sm"
                 >
                   View Vocabulary
                 </Link>
                 <Link
-                  href={`/game?vocab=${successData.vocabulary.id}`}
+                  href={`/game?vocab=${successData.vocabulary_id}`}
                   className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm"
                 >
                   Start Playing
