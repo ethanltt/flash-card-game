@@ -132,9 +132,20 @@ class APIClient {
     return this.get<GameSession>(`/game-sessions/${id}`)
   }
 
-  async getGameSessionWords(sessionId: string): Promise<Word[]> {
-    const response = await this.get<{ session_id: number; words: Word[]; total_available: number }>(`/game-sessions/${sessionId}/words`)
+  async getGameSessionWords(sessionId: string, sessionSize?: number, reviewOnly?: boolean): Promise<Word[]> {
+    const params = new URLSearchParams()
+    if (sessionSize) params.append('session_size', String(sessionSize))
+    if (reviewOnly) params.append('review_only', 'true')
+    const queryString = params.toString()
+    const url = queryString
+      ? `/game-sessions/${sessionId}/words?${queryString}`
+      : `/game-sessions/${sessionId}/words`
+    const response = await this.get<{ session_id: number; words: Word[]; total_available: number }>(url)
     return response.words
+  }
+
+  async getReviewStats(): Promise<{ total_review_words: number; vocabularies: { vocabulary_id: number; vocabulary_name: string; review_count: number }[] }> {
+    return this.get('/review-stats')
   }
 
   async submitAnswer(sessionId: string, data: {

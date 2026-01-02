@@ -30,6 +30,7 @@ function GameContent() {
   const searchParams = useSearchParams()
   const vocabId = searchParams.get('vocab')
   const groupsParam = searchParams.get('groups')
+  const reviewMode = searchParams.get('review') === 'true'
 
   // State for vocabulary selection
   const [vocabularies, setVocabularies] = useState<VocabularyData[]>([])
@@ -43,6 +44,7 @@ function GameContent() {
 
   // Session configuration state (FR-008-02)
   const [sessionSize, setSessionSize] = useState(20)
+  const [isReviewMode, setIsReviewMode] = useState(reviewMode)
 
   // Game state
   const [gameWords, setGameWords] = useState<Word[]>([])
@@ -154,29 +156,43 @@ function GameContent() {
 
     setLoading(true)
     try {
+      // Calculate effective session size (cap to available words)
+      const totalAvailable = selectedGroups.reduce(
+        (sum, g) => sum + (availableGroups.find((ag) => ag.group === g)?.count || 0),
+        0
+      )
+      const effectiveSessionSize = Math.min(sessionSize, totalAvailable)
+
       // Create game session with session size (FR-008-02)
       const session: any = await api.createGameSession({
         vocabulary_id: String(selectedVocab.id),
         game_mode: 'spelling',
         groups_selected: selectedGroups,
       })
-      
+
       setGameSessionId(session.id)
-      
-      // Get words for this session (filtered by groups)
+
+      // Get words for this session (filtered by groups, and optionally review-only)
       let words: Word[]
       try {
-        words = await api.getGameSessionWords(session.id)
+        words = await api.getGameSessionWords(session.id, effectiveSessionSize, isReviewMode)
       } catch {
         // Fallback: filter words locally
-        words = selectedVocab.words.filter((w) => 
+        words = selectedVocab.words.filter((w) =>
           selectedGroups.includes(w.group || 'Ungrouped')
         )
       }
-      
-      // Shuffle words and limit to session size (FR-008-02)
+
+      // Handle case where no review words are available
+      if (isReviewMode && words.length === 0) {
+        alert('No words need review in the selected groups. All words are mastered!')
+        setLoading(false)
+        return
+      }
+
+      // Shuffle words and limit to effective session size
       const shuffled = [...words].sort(() => Math.random() - 0.5)
-      const limitedWords = shuffled.slice(0, Math.min(sessionSize, shuffled.length))
+      const limitedWords = shuffled.slice(0, Math.min(effectiveSessionSize, shuffled.length))
       setGameWords(limitedWords)
       
       setGameStarted(true)
@@ -363,7 +379,7 @@ function GameContent() {
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !feedback) {
+    if (e.key === 'Enter' && (!feedback || feedback.canRetry)) {
       e.preventDefault()
       handleSubmitAnswer()
     } else if (e.key === 'Enter' && feedback && !feedback.canRetry) {
@@ -686,8 +702,19 @@ function GameContent() {
 
         <main className="max-w-2xl mx-auto px-4 py-8">
           <div className="bg-white rounded-lg shadow p-8">
-            <h1 className="text-2xl font-bold mb-2">{selectedVocab.name}</h1>
-            <p className="text-gray-600 mb-6">Configure your practice session</p>
+            <div className="flex items-center gap-3 mb-2">
+              <h1 className="text-2xl font-bold">{selectedVocab.name}</h1>
+              {isReviewMode && (
+                <span className="bg-orange-100 text-orange-800 text-xs font-medium px-2.5 py-0.5 rounded">
+                  Review Mode
+                </span>
+              )}
+            </div>
+            <p className="text-gray-600 mb-6">
+              {isReviewMode
+                ? 'Practice words you got partially correct or incorrect'
+                : 'Configure your practice session'}
+            </p>
 
             {/* Session Size Selector (FR-008-02) */}
             {totalWords > 0 && (
@@ -761,6 +788,8 @@ function GameContent() {
                     </svg>
                     Starting...
                   </>
+                ) : isReviewMode ? (
+                  `🔄 Start Review (${Math.min(sessionSize, totalWords)} words)`
                 ) : (
                   `🎮 Start Game (${Math.min(sessionSize, totalWords)} words)`
                 )}

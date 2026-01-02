@@ -57,7 +57,7 @@ def calculate_mastery_level(correct_count: int, incorrect_count: int) -> float:
     total = correct_count + incorrect_count
     if total == 0:
         return 0.0
-    
+
     # Simple mastery: 100 * (correct / total)
     mastery = (correct_count / total) * 100
     return round(min(mastery, 100.0), 2)

@@ -22,15 +22,22 @@ interface Recommendation {
   priority: number
 }
 
+interface ReviewStats {
+  total_review_words: number
+  vocabularies: { vocabulary_id: number; vocabulary_name: string; review_count: number }[]
+}
+
 export default function DashboardPage() {
   const { user, isLoading, logout } = useAuth()
   const router = useRouter()
   const [vocabularies, setVocabularies] = useState<Vocabulary[]>([])
   const [recommendations, setRecommendations] = useState<Recommendation[]>([])
   const [lastPlayed, setLastPlayed] = useState<LastPlayedVocabulary | null>(null)
+  const [reviewStats, setReviewStats] = useState<ReviewStats | null>(null)
   const [loadingVocab, setLoadingVocab] = useState(true)
   const [loadingRec, setLoadingRec] = useState(true)
   const [loadingLastPlayed, setLoadingLastPlayed] = useState(true)
+  const [loadingReview, setLoadingReview] = useState(true)
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -43,6 +50,7 @@ export default function DashboardPage() {
       fetchVocabularies()
       fetchRecommendations()
       fetchLastPlayed()
+      fetchReviewStats()
     }
   }, [user])
 
@@ -99,6 +107,17 @@ export default function DashboardPage() {
     }
   }
 
+  const fetchReviewStats = async () => {
+    try {
+      const data = await api.getReviewStats()
+      setReviewStats(data)
+    } catch (error) {
+      console.error('Failed to fetch review stats:', error)
+    } finally {
+      setLoadingReview(false)
+    }
+  }
+
   if (isLoading || !user) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>
   }
@@ -148,6 +167,45 @@ export default function DashboardPage() {
         {/* Quick Start Section - Last Played Vocabulary */}
         {!loadingLastPlayed && lastPlayed && lastPlayed.groupMastery.length > 0 && (
           <QuickStartCard lastPlayed={lastPlayed} />
+        )}
+
+        {/* Quick Review Section - Words needing review */}
+        {!loadingReview && reviewStats && reviewStats.total_review_words > 0 && (
+          <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-lg shadow-lg p-6 text-white mb-8">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="flex-1">
+                <h2 className="text-2xl font-bold mb-2">Quick Review</h2>
+                <p className="text-orange-100 mb-2">
+                  {reviewStats.total_review_words} word{reviewStats.total_review_words !== 1 ? 's' : ''} need{reviewStats.total_review_words === 1 ? 's' : ''} review
+                </p>
+                <p className="text-sm text-orange-200">
+                  Practice words you got partially correct or incorrect
+                </p>
+              </div>
+              <Link
+                href={`/game?review=true${reviewStats.vocabularies.length === 1 ? `&vocab=${reviewStats.vocabularies[0].vocabulary_id}` : ''}`}
+                className="bg-white text-orange-600 hover:bg-orange-50 px-6 py-3 rounded-lg font-semibold transition flex items-center gap-2"
+              >
+                🔄 Start Review
+              </Link>
+            </div>
+
+            {/* Vocabulary breakdown */}
+            {reviewStats.vocabularies.length > 1 && (
+              <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-2">
+                {reviewStats.vocabularies.slice(0, 6).map((v) => (
+                  <Link
+                    key={v.vocabulary_id}
+                    href={`/game?vocab=${v.vocabulary_id}&review=true`}
+                    className="bg-white/10 hover:bg-white/20 rounded px-3 py-2 text-sm transition"
+                  >
+                    <span className="truncate block">{v.vocabulary_name}</span>
+                    <span className="text-orange-200 text-xs">{v.review_count} words</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Recommendations Section */}

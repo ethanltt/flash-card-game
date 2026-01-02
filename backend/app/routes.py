@@ -270,6 +270,51 @@ def get_last_played_vocabulary(
     }
 
 
+@router.get("/review-stats")
+def get_review_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Get count of words needing review (partial or incorrect answers)."""
+    # Get all user's vocabularies
+    vocabularies = db.query(Vocabulary).filter(
+        Vocabulary.user_id == current_user.id,
+        Vocabulary.is_archived == False
+    ).all()
+
+    total_review_words = 0
+    vocab_review_counts = []
+
+    for vocab in vocabularies:
+        words = db.query(Word).filter(
+            Word.vocabulary_id == vocab.id,
+            Word.is_active == True
+        ).all()
+
+        review_count = 0
+        for word in words:
+            progress = db.query(Progress).filter(
+                Progress.user_id == current_user.id,
+                Progress.word_id == word.id
+            ).first()
+
+            if progress and (progress.partially_correct_count > 0 or progress.incorrect_count > 0):
+                review_count += 1
+
+        if review_count > 0:
+            vocab_review_counts.append({
+                'vocabulary_id': vocab.id,
+                'vocabulary_name': vocab.name,
+                'review_count': review_count
+            })
+            total_review_words += review_count
+
+    return {
+        'total_review_words': total_review_words,
+        'vocabularies': vocab_review_counts
+    }
+
+
 @router.get("/vocabularies/{vocab_id}", response_model=VocabularyWithWords)
 def get_vocabulary(
     vocab_id: int,
@@ -569,7 +614,7 @@ def get_recommendations(
                 vocabulary_id=vocab.id,
                 vocabulary_name=vocab.name,
                 reason="low_accuracy" if avg_accuracy > 0 else "not_started",
-                priority=100 - avg_accuracy if avg_accuracy > 0 else 100
+                priority=int(100 - avg_accuracy) if avg_accuracy > 0 else 100
             )
             recommendations.append(recommendation)
         elif avg_accuracy >= 75:  # Check for spaced repetition
@@ -1195,6 +1240,7 @@ def complete_game_session(
 def get_session_words(
     session_id: int,
     session_size: int = Query(default=20, ge=5, le=50),
+    review_only: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1203,25 +1249,25 @@ def get_session_words(
         GameSession.id == session_id,
         GameSession.user_id == current_user.id
     ).first()
-    
+
     if not game_session:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Game session not found"
         )
-    
+
     # Get words from the vocabulary
     words_query = db.query(Word).filter(
         Word.vocabulary_id == game_session.vocabulary_id,
         Word.is_active == True
     )
-    
+
     # Filter by selected groups if specified
     if game_session.groups_selected:
         words_query = words_query.filter(Word.group.in_(game_session.groups_selected))
-    
+
     words = words_query.all()
-    
+
     # Calculate mastery score for each word
     words_with_mastery = []
     for word in words:
@@ -1229,7 +1275,7 @@ def get_session_words(
             Progress.user_id == current_user.id,
             Progress.word_id == word.id
         ).first()
-        
+
         if progress:
             mastery = calculate_mastery_score(
                 progress.correct_count,
@@ -1237,14 +1283,26 @@ def get_session_words(
                 progress.incorrect_count,
                 progress.last_practiced
             )
+            # For review_only mode, only include words with partial or incorrect answers
+            if review_only:
+                if progress.partially_correct_count > 0 or progress.incorrect_count > 0:
+                    words_with_mastery.append({
+                        'word': word,
+                        'mastery_score': mastery
+                    })
+            else:
+                words_with_mastery.append({
+                    'word': word,
+                    'mastery_score': mastery
+                })
         else:
-            mastery = 0.0
-        
-        words_with_mastery.append({
-            'word': word,
-            'mastery_score': mastery
-        })
-    
+            # No progress yet - include in regular mode, skip in review mode
+            if not review_only:
+                words_with_mastery.append({
+                    'word': word,
+                    'mastery_score': 0.0
+                })
+
     # Sort by mastery score (lowest first for prioritization)
     words_with_mastery.sort(key=lambda x: x['mastery_score'])
     

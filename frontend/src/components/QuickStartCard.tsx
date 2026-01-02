@@ -15,9 +15,9 @@ export function QuickStartCard({ lastPlayed }: QuickStartCardProps) {
       current.averageMastery < (lowest?.averageMastery ?? 1) ? current : lowest
     , lastPlayed.groupMastery[0])?.group
 
-  // Categorize groups
-  const masteredGroups = lastPlayed.groupMastery.filter(g => g.averageMastery >= 0.8)
-  const practiceGroups = lastPlayed.groupMastery.filter(g => g.averageMastery < 0.8)
+  // Categorize groups (averageMastery is 0-100 scale)
+  const masteredGroups = lastPlayed.groupMastery.filter(g => g.averageMastery >= 80)
+  const practiceGroups = lastPlayed.groupMastery.filter(g => g.averageMastery < 80)
 
   return (
     <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg shadow-lg p-6 text-white mb-8">
@@ -52,7 +52,7 @@ export function QuickStartCard({ lastPlayed }: QuickStartCardProps) {
               masteredGroups.slice(0, 3).map(g => (
                 <div key={g.group} className="flex justify-between items-center text-sm bg-white/10 rounded px-2 py-1">
                   <span className="truncate">{g.group}</span>
-                  <span className="font-medium">{Math.round(g.averageMastery * 100)}%</span>
+                  <span className="font-medium">{Math.round(g.averageMastery)}%</span>
                 </div>
               ))
             )}
@@ -73,7 +73,7 @@ export function QuickStartCard({ lastPlayed }: QuickStartCardProps) {
               practiceGroups.slice(0, 3).map(g => (
                 <div key={g.group} className="flex justify-between items-center text-sm bg-white/10 rounded px-2 py-1">
                   <span className="truncate">{g.group}</span>
-                  <span className="font-medium">{Math.round(g.averageMastery * 100)}%</span>
+                  <span className="font-medium">{Math.round(g.averageMastery)}%</span>
                 </div>
               ))
             )}
